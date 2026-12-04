@@ -1,16 +1,24 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
+  AlertCircle,
   BarChart3,
+  CheckCircle2,
   CheckSquare,
-  LayoutDashboard,
+  Clock,
+  Download,
+  ExternalLink,
   Layers,
+  LayoutDashboard,
   LogOut,
   Map as MapIcon,
   Search,
   Settings,
+  ShieldCheck,
   Sparkles,
   Trash2,
   Users,
+  Wrench,
 } from 'lucide-react';
 import {
   Area,
@@ -31,8 +39,10 @@ import {
   ISSUE_STATUSES,
   MUNICIPAL_DEPARTMENTS,
   computeDashboardMetrics,
+  computeNeighborhoodBreakdown,
   filterIssues,
   formatRelativeDate,
+  issuesToCsv,
 } from '../utils/civicLogic';
 import type {
   DepartmentName,
@@ -64,6 +74,7 @@ export function AdminDashboard() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<IssueStatus | 'All'>('All');
   const [categoryFilter, setCategoryFilter] = useState<IssueCategory | 'All'>('All');
+  const [priorityFilter, setPriorityFilter] = useState<IssuePriority | 'All'>('All');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editStatus, setEditStatus] = useState<IssueStatus>('Under Review');
@@ -78,16 +89,17 @@ export function AdminDashboard() {
   const [slaHoursTarget, setSlaHoursTarget] = useState(48);
 
   const metrics = useMemo(() => computeDashboardMetrics(issues), [issues]);
+  const neighborhoodStats = useMemo(() => computeNeighborhoodBreakdown(issues), [issues]);
 
   const filteredIssues = useMemo(
     () =>
       filterIssues(issues, {
         category: categoryFilter,
         status: statusFilter,
-        priority: 'All',
+        priority: priorityFilter,
         search,
       }),
-    [issues, categoryFilter, statusFilter, search]
+    [issues, categoryFilter, statusFilter, priorityFilter, search]
   );
 
   const selectedIssue: IssueReport | null = useMemo(() => {
@@ -116,13 +128,13 @@ export function AdminDashboard() {
 
   if (!user || user.role !== 'admin') {
     return (
-      <main className="min-h-[calc(100vh-4rem)] bg-[#101310] flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-[#191E19] border border-white/[0.09] rounded-lg p-8 space-y-5 text-center">
-          <p className="font-mono text-xs text-[#A8F36B]">Restricted Operations Interface</p>
-          <h1 className="font-display text-2xl font-bold text-[#F1F3ED]">
+      <main className="min-h-[calc(100vh-4rem)] bg-[#0B0E0C] flex items-center justify-center px-4">
+        <div className="max-w-md w-full civic-surface border border-white/[0.1] rounded-xl p-8 space-y-5 text-center">
+          <p className="civic-eyebrow">Restricted Operations Interface</p>
+          <h1 className="font-display text-2xl font-bold text-[#F2F5EF]">
             Administrator Access Required
           </h1>
-          <p className="text-sm text-[#929B91]">
+          <p className="text-sm text-[#9BA69A]">
             Municipal dispatchers and administrators can manage ticket statuses, department
             routing, and city-wide analytics.
           </p>
@@ -198,11 +210,29 @@ export function AdminDashboard() {
     }
   };
 
-  const sidebarItems: Array<{ id: AdminTab; label: string; Icon: typeof LayoutDashboard }> = [
+  const handleExportCsv = () => {
+    const csv = issuesToCsv(filteredIssues);
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `civicconnect-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const sidebarItems: Array<{
+    id: AdminTab;
+    label: string;
+    Icon: typeof LayoutDashboard;
+    badge?: number;
+  }> = [
     { id: 'dashboard', label: 'Dashboard', Icon: LayoutDashboard },
-    { id: 'all-issues', label: 'All Issues', Icon: Layers },
+    { id: 'all-issues', label: 'All Issues', Icon: Layers, badge: metrics.total },
     { id: 'map-overview', label: 'Map Overview', Icon: MapIcon },
-    { id: 'manage-reports', label: 'Manage Reports', Icon: CheckSquare },
+    { id: 'manage-reports', label: 'Manage Reports', Icon: CheckSquare, badge: metrics.pending },
     { id: 'analytics', label: 'Analytics', Icon: BarChart3 },
     { id: 'users', label: 'Users', Icon: Users },
     { id: 'settings', label: 'Settings', Icon: Settings },
@@ -212,20 +242,35 @@ export function AdminDashboard() {
     .filter((i) => i.status !== 'Resolved' && (i.priority === 'Critical' || i.priority === 'High'))
     .slice(0, 5);
 
+  const initials = user.name
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const resolutionRate =
+    metrics.total > 0 ? Math.round((metrics.resolved / metrics.total) * 100) : 0;
+  const slaOnTrack = metrics.avgResolutionHours <= slaHoursTarget;
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#101310] text-[#F1F3ED] flex flex-col lg:flex-row">
+    <div className="min-h-[calc(100vh-4rem)] bg-[#0B0E0C] text-[#F2F5EF] flex flex-col lg:flex-row">
       {/* Admin Command Center Sidebar */}
-      <aside className="lg:w-[260px] shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.09] bg-[#191E19] flex flex-col justify-between p-4">
-        <div className="space-y-4">
-          <div className="px-2 pt-1 pb-3 border-b border-white/[0.08] flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="font-mono text-[11px] text-[#A8F36B]">Operations Command</p>
-              <p className="font-display font-semibold text-sm text-[#F1F3ED] truncate mt-0.5">
-                {user.name}
-              </p>
-              <p className="font-mono text-[11px] text-[#929B91] truncate">
-                {user.department || 'Municipal Operations'}
-              </p>
+      <aside className="lg:w-[264px] shrink-0 border-b lg:border-b-0 lg:border-r border-white/[0.08] bg-[#121714] flex flex-col justify-between p-4">
+        <div className="space-y-5">
+          <div className="p-3 rounded-lg bg-[#181F1A] border border-white/[0.08] flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="w-9 h-9 rounded-md bg-[#A8F36B] text-[#0B0E0C] font-mono font-bold text-xs flex items-center justify-center shrink-0">
+                {initials}
+              </span>
+              <div className="min-w-0">
+                <p className="font-display font-semibold text-sm text-[#F2F5EF] truncate">
+                  {user.name}
+                </p>
+                <p className="font-mono text-[10px] text-[#A8F36B] truncate">
+                  {user.department || 'Municipal Operations'}
+                </p>
+              </div>
             </div>
             <button
               type="button"
@@ -234,26 +279,42 @@ export function AdminDashboard() {
                 navigate('/');
               }}
               aria-label="Sign Out"
-              className="lg:hidden p-2 rounded-md border border-white/10 text-[#929B91] hover:text-rose-400 shrink-0"
+              className="lg:hidden p-2 rounded-md border border-white/10 text-[#9BA69A] hover:text-rose-400 shrink-0"
             >
               <LogOut className="w-4 h-4" aria-hidden="true" />
             </button>
           </div>
 
-          <nav aria-label="Admin command navigation" className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
-            {sidebarItems.map(({ id, label, Icon }) => (
+          <nav
+            aria-label="Admin command navigation"
+            className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0"
+          >
+            {sidebarItems.map(({ id, label, Icon, badge }) => (
               <button
                 key={id}
                 type="button"
                 onClick={() => setTab(id)}
-                className={`flex items-center gap-2.5 px-3 py-2.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
+                className={`flex items-center justify-between gap-2.5 px-3 py-2.5 rounded-md text-xs font-medium whitespace-nowrap transition-colors ${
                   tab === id
-                    ? 'bg-[#202820] text-[#A8F36B] border border-[#A8F36B]/30'
-                    : 'text-[#929B91] hover:text-[#F1F3ED] hover:bg-white/[0.04]'
+                    ? 'bg-[#1F2821] text-[#A8F36B] border border-[#A8F36B]/30 shadow-[inset_2px_0_0_#A8F36B]'
+                    : 'text-[#9BA69A] border border-transparent hover:text-[#F2F5EF] hover:bg-white/[0.04]'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                <span>{label}</span>
+                <span className="inline-flex items-center gap-2.5">
+                  <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>{label}</span>
+                </span>
+                {badge !== undefined && badge > 0 && (
+                  <span
+                    className={`font-mono text-[10px] px-1.5 py-0.5 rounded-full ${
+                      id === 'manage-reports'
+                        ? 'bg-amber-400/15 text-amber-300 border border-amber-400/30'
+                        : 'bg-white/[0.06] text-[#9BA69A]'
+                    }`}
+                  >
+                    {badge}
+                  </span>
+                )}
               </button>
             ))}
           </nav>
@@ -265,7 +326,7 @@ export function AdminDashboard() {
             logout();
             navigate('/');
           }}
-          className="hidden lg:inline-flex items-center gap-2 px-3 py-2.5 rounded-md text-xs text-[#929B91] hover:text-rose-400"
+          className="hidden lg:inline-flex items-center gap-2 px-3 py-2.5 rounded-md text-xs text-[#9BA69A] hover:text-rose-400 hover:bg-rose-500/5 transition-colors"
         >
           <LogOut className="w-4 h-4" aria-hidden="true" />
           <span>Sign Out</span>
@@ -276,58 +337,104 @@ export function AdminDashboard() {
       <main className="flex-1 p-5 sm:p-8 max-w-[1320px] space-y-8 overflow-x-hidden">
         {tab === 'dashboard' && (
           <>
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.09] pb-5">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-5">
               <div>
-                <p className="font-mono text-xs text-[#A8F36B] mb-1">Municipal Command Center</p>
-                <h1 className="font-display text-2xl sm:text-3xl font-bold">
+                <p className="civic-eyebrow mb-1.5">Municipal Command Center</p>
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-[#F2F5EF]">
                   City Infrastructure Operations
                 </h1>
               </div>
-              <MagneticButton variant="primary" onClick={() => setTab('manage-reports')}>
-                <span>Triage & Manage Queue</span>
-              </MagneticButton>
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-md bg-[#121714] border border-white/[0.12] hover:border-[#A8F36B]/50 text-xs font-mono text-[#F2F5EF]"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#A8F36B]" aria-hidden="true" />
+                  <span>Export CSV</span>
+                </button>
+                <MagneticButton variant="primary" onClick={() => setTab('manage-reports')}>
+                  <span>Triage &amp; Manage Queue</span>
+                </MagneticButton>
+              </div>
             </div>
 
             {/* 5 KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-4">
-                <p className="font-mono text-[11px] text-[#929B91]">Total Reported</p>
-                <p className="mt-1.5 font-display text-2xl font-bold">
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-4">
+                <div className="flex items-center justify-between text-[#9BA69A]">
+                  <p className="font-mono text-[11px]">Total Reported</p>
+                  <Activity className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold">
                   <AnimatedCounter value={metrics.total} />
                 </p>
+                <p className="mt-1 text-[11px] text-[#6C776C]">
+                  {metrics.activeNeighborhoods} active districts
+                </p>
               </div>
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-4">
-                <p className="font-mono text-[11px] text-[#929B91]">Pending Review</p>
-                <p className="mt-1.5 font-display text-2xl font-bold text-amber-400">
+
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-4">
+                <div className="flex items-center justify-between text-amber-300">
+                  <p className="font-mono text-[11px]">Pending Review</p>
+                  <AlertCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-amber-300">
                   <AnimatedCounter value={metrics.pending} />
                 </p>
+                <p className="mt-1 text-[11px] text-[#6C776C]">Awaiting crew routing</p>
               </div>
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-4">
-                <p className="font-mono text-[11px] text-[#929B91]">In Progress</p>
-                <p className="mt-1.5 font-display text-2xl font-bold text-[#A8F36B]">
+
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-4">
+                <div className="flex items-center justify-between text-[#A8F36B]">
+                  <p className="font-mono text-[11px]">In Progress</p>
+                  <Wrench className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-[#A8F36B]">
                   <AnimatedCounter value={metrics.inProgress} />
                 </p>
+                <p className="mt-1 text-[11px] text-[#6C776C]">Field crews dispatched</p>
               </div>
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-4">
-                <p className="font-mono text-[11px] text-[#929B91]">Resolved</p>
-                <p className="mt-1.5 font-display text-2xl font-bold text-emerald-400">
+
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-4">
+                <div className="flex items-center justify-between text-emerald-300">
+                  <p className="font-mono text-[11px]">Resolved</p>
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold text-emerald-300">
                   <AnimatedCounter value={metrics.resolved} />
                 </p>
+                <p className="mt-1 text-[11px] text-[#6C776C]">{resolutionRate}% closure rate</p>
               </div>
-              <div className="col-span-2 lg:col-span-1 bg-[#191E19] border border-white/[0.09] rounded-lg p-4">
-                <p className="font-mono text-[11px] text-[#929B91]">Avg Resolution Time</p>
-                <p className="mt-1.5 font-display text-2xl font-bold">
+
+              <div className="col-span-2 lg:col-span-1 civic-surface border border-white/[0.08] rounded-xl p-4">
+                <div className="flex items-center justify-between text-[#9BA69A]">
+                  <p className="font-mono text-[11px]">Avg Resolution</p>
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
+                </div>
+                <p className="mt-2 font-display text-2xl font-bold">
                   <AnimatedCounter value={metrics.avgResolutionHours} decimals={1} suffix="h" />
+                </p>
+                <p
+                  className={`mt-1 font-mono text-[11px] inline-flex items-center gap-1 ${
+                    slaOnTrack ? 'text-emerald-300' : 'text-amber-300'
+                  }`}
+                >
+                  <ShieldCheck className="w-3 h-3" aria-hidden="true" />
+                  <span>{slaOnTrack ? `Within ${slaHoursTarget}h SLA` : `Above ${slaHoursTarget}h SLA`}</span>
                 </p>
               </div>
             </div>
 
             {/* Recharts Analytics Row */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-              <div className="xl:col-span-6 bg-[#191E19] border border-white/[0.09] rounded-lg p-5">
-                <h2 className="font-display text-base font-semibold mb-4">
-                  Issue Category Distribution
-                </h2>
+              <div className="xl:col-span-6 civic-surface border border-white/[0.08] rounded-xl p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-display text-base font-semibold">
+                    Issue Category Distribution
+                  </h2>
+                  <span className="font-mono text-[11px] text-[#6C776C]">By volume</span>
+                </div>
                 <div className="h-[260px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={metrics.categoryDistribution} margin={{ left: -16, right: 10 }}>
@@ -341,70 +448,84 @@ export function AdminDashboard() {
                             .replace(' Leakage', '')
                             .replace(' Damage', '')
                         }
-                        tick={{ fill: '#929B91', fontSize: 10 }}
+                        tick={{ fill: '#9BA69A', fontSize: 10 }}
                         axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
                         tickLine={false}
                       />
                       <YAxis
                         allowDecimals={false}
-                        tick={{ fill: '#929B91', fontSize: 11 }}
+                        tick={{ fill: '#9BA69A', fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#101310',
-                          borderColor: 'rgba(255,255,255,0.15)',
-                          color: '#F1F3ED',
+                          backgroundColor: '#0B0E0C',
+                          borderColor: 'rgba(168,243,107,0.3)',
+                          borderRadius: '8px',
+                          color: '#F2F5EF',
                           fontSize: '12px',
                         }}
                       />
-                      <Bar dataKey="count" fill="#A8F36B" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="count" fill="#A8F36B" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
 
-              <div className="xl:col-span-6 bg-[#191E19] border border-white/[0.09] rounded-lg p-5">
-                <h2 className="font-display text-base font-semibold mb-4">
-                  Weekly Report & Resolution Trends
-                </h2>
+              <div className="xl:col-span-6 civic-surface border border-white/[0.08] rounded-xl p-5">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-display text-base font-semibold">
+                    Weekly Report &amp; Resolution Trends
+                  </h2>
+                  <div className="flex items-center gap-3 font-mono text-[11px] text-[#9BA69A]">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#F2F5EF]" />
+                      Reported
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-[#A8F36B]" />
+                      Resolved
+                    </span>
+                  </div>
+                </div>
                 <div className="h-[260px]">
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={metrics.weeklyTrends} margin={{ left: -16, right: 10 }}>
                       <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
                       <XAxis
                         dataKey="day"
-                        tick={{ fill: '#929B91', fontSize: 11 }}
+                        tick={{ fill: '#9BA69A', fontSize: 11 }}
                         axisLine={{ stroke: 'rgba(255,255,255,0.1)' }}
                         tickLine={false}
                       />
                       <YAxis
                         allowDecimals={false}
-                        tick={{ fill: '#929B91', fontSize: 11 }}
+                        tick={{ fill: '#9BA69A', fontSize: 11 }}
                         axisLine={false}
                         tickLine={false}
                       />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#101310',
-                          borderColor: 'rgba(255,255,255,0.15)',
-                          color: '#F1F3ED',
+                          backgroundColor: '#0B0E0C',
+                          borderColor: 'rgba(168,243,107,0.3)',
+                          borderRadius: '8px',
+                          color: '#F2F5EF',
                           fontSize: '12px',
                         }}
                       />
                       <Area
                         type="monotone"
                         dataKey="reported"
-                        stroke="#F1F3ED"
-                        fill="rgba(241,243,237,0.12)"
+                        stroke="#F2F5EF"
+                        fill="rgba(242,245,239,0.12)"
                         strokeWidth={2}
                       />
                       <Area
                         type="monotone"
                         dataKey="resolved"
                         stroke="#A8F36B"
-                        fill="rgba(168,243,107,0.2)"
+                        fill="rgba(168,243,107,0.22)"
                         strokeWidth={2}
                       />
                     </AreaChart>
@@ -415,7 +536,7 @@ export function AdminDashboard() {
 
             {/* Recent Submissions & Priority Queue */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-              <div className="xl:col-span-7 bg-[#191E19] border border-white/[0.09] rounded-lg overflow-hidden">
+              <div className="xl:col-span-7 civic-surface border border-white/[0.08] rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-white/[0.08] flex items-center justify-between">
                   <h2 className="font-display text-base font-semibold">Recent Submissions</h2>
                   <button
@@ -423,7 +544,7 @@ export function AdminDashboard() {
                     onClick={() => setTab('all-issues')}
                     className="font-mono text-xs text-[#A8F36B] hover:underline"
                   >
-                    All Issues
+                    All Issues →
                   </button>
                 </div>
                 <div className="divide-y divide-white/[0.06]">
@@ -433,11 +554,15 @@ export function AdminDashboard() {
                       className="px-5 py-3.5 flex items-center justify-between gap-4 hover:bg-white/[0.02]"
                     >
                       <div className="min-w-0">
-                        <p className="text-xs font-mono text-[#A8F36B]">
-                          {issue.id} · {issue.category}
+                        <div className="flex items-center gap-2 text-xs font-mono">
+                          <span className="text-[#A8F36B]">{issue.id}</span>
+                          <span className="text-[#6C776C]">·</span>
+                          <span className="text-[#9BA69A]">{issue.category}</span>
+                        </div>
+                        <p className="text-sm font-medium text-[#F2F5EF] truncate mt-0.5">
+                          {issue.title}
                         </p>
-                        <p className="text-sm font-medium text-[#F1F3ED] truncate">{issue.title}</p>
-                        <p className="text-xs text-[#929B91] truncate">
+                        <p className="text-xs text-[#9BA69A] truncate">
                           {issue.locationAddress} · Reporter: {issue.reporterName}
                         </p>
                       </div>
@@ -447,7 +572,7 @@ export function AdminDashboard() {
                           setSelectedId(issue.id);
                           setTab('manage-reports');
                         }}
-                        className="px-3 py-1.5 rounded bg-[#202820] border border-white/10 text-xs hover:border-[#A8F36B] shrink-0"
+                        className="px-3 py-1.5 rounded-md bg-[#181F1A] border border-white/[0.12] text-xs hover:border-[#A8F36B] hover:text-[#A8F36B] shrink-0 transition-colors"
                       >
                         Manage
                       </button>
@@ -456,8 +581,13 @@ export function AdminDashboard() {
                 </div>
               </div>
 
-              <div className="xl:col-span-5 bg-[#191E19] border border-white/[0.09] rounded-lg p-5 space-y-3">
-                <h2 className="font-display text-base font-semibold">Priority Issue Queue</h2>
+              <div className="xl:col-span-5 civic-surface border border-white/[0.08] rounded-xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-semibold">Priority Issue Queue</h2>
+                  <span className="font-mono text-[11px] text-rose-300">
+                    {priorityIssues.length} High/Critical
+                  </span>
+                </div>
                 <div className="space-y-2.5">
                   {priorityIssues.map((issue) => (
                     <button
@@ -467,21 +597,26 @@ export function AdminDashboard() {
                         setSelectedId(issue.id);
                         setTab('manage-reports');
                       }}
-                      className="w-full text-left p-3.5 rounded-md bg-[#101310] border border-white/[0.08] hover:border-[#A8F36B]/50 transition-colors"
+                      className="w-full text-left p-3.5 rounded-lg bg-[#0B0E0C]/75 border border-white/[0.08] hover:border-[#A8F36B]/50 transition-colors"
                     >
                       <div className="flex items-center justify-between text-xs font-mono">
                         <span className="text-[#A8F36B]">{issue.id}</span>
                         <PriorityLabel priority={issue.priority} />
                       </div>
-                      <p className="text-sm font-medium text-[#F1F3ED] mt-1 truncate">
+                      <p className="text-sm font-medium text-[#F2F5EF] mt-1.5 truncate">
                         {issue.title}
                       </p>
-                      <div className="flex items-center justify-between mt-2 text-xs text-[#929B91]">
+                      <div className="flex items-center justify-between mt-2 text-xs text-[#9BA69A]">
                         <span>{issue.neighborhood}</span>
                         <StatusLabel status={issue.status} />
                       </div>
                     </button>
                   ))}
+                  {priorityIssues.length === 0 && (
+                    <p className="text-xs text-[#9BA69A] py-4 text-center">
+                      No open Critical or High priority tickets in queue.
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -489,19 +624,19 @@ export function AdminDashboard() {
         )}
 
         {(tab === 'all-issues' || tab === 'manage-reports') && (
-          <div className="space-y-6">
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.09] pb-4">
+          <div className="space-y-5">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
               <div>
-                <p className="font-mono text-xs text-[#A8F36B]">Dispatch & Triage Ledger</p>
+                <p className="civic-eyebrow mb-1">Dispatch &amp; Triage Ledger</p>
                 <h1 className="font-display text-2xl font-bold">
                   {tab === 'manage-reports' ? 'Manage & Assign Reports' : 'All Civic Issues'}
                 </h1>
               </div>
 
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <div className="relative">
                   <Search
-                    className="w-3.5 h-3.5 text-[#929B91] absolute left-3 top-1/2 -translate-y-1/2"
+                    className="w-3.5 h-3.5 text-[#9BA69A] absolute left-3 top-1/2 -translate-y-1/2"
                     aria-hidden="true"
                   />
                   <input
@@ -510,14 +645,14 @@ export function AdminDashboard() {
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Search ID, location..."
                     aria-label="Search reports"
-                    className="bg-[#191E19] border border-white/[0.12] rounded-md pl-8 pr-3 py-2 text-xs text-[#F1F3ED]"
+                    className="bg-[#121714] border border-white/[0.12] rounded-md pl-8 pr-3 py-2 text-xs text-[#F2F5EF] placeholder:text-[#6C776C] focus:outline-none focus:border-[#A8F36B]"
                   />
                 </div>
                 <select
                   aria-label="Filter by category"
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value as IssueCategory | 'All')}
-                  className="bg-[#191E19] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F1F3ED]"
+                  className="bg-[#121714] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
                 >
                   <option value="All">All Categories</option>
                   {ISSUE_CATEGORIES.map((c) => (
@@ -527,19 +662,60 @@ export function AdminDashboard() {
                   ))}
                 </select>
                 <select
-                  aria-label="Filter by status"
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value as IssueStatus | 'All')}
-                  className="bg-[#191E19] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F1F3ED]"
+                  aria-label="Filter by priority"
+                  value={priorityFilter}
+                  onChange={(e) => setPriorityFilter(e.target.value as IssuePriority | 'All')}
+                  className="bg-[#121714] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
                 >
-                  <option value="All">All Statuses</option>
-                  {ISSUE_STATUSES.map((s) => (
-                    <option key={s} value={s}>
-                      {s}
+                  <option value="All">All Priorities</option>
+                  {ISSUE_PRIORITIES.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
                     </option>
                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={handleExportCsv}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-md bg-[#181F1A] border border-white/[0.12] hover:border-[#A8F36B] text-xs font-mono text-[#F2F5EF]"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#A8F36B]" aria-hidden="true" />
+                  <span>CSV ({filteredIssues.length})</span>
+                </button>
               </div>
+            </div>
+
+            {/* Status Quick Chips */}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setStatusFilter('All')}
+                className={`px-3 py-1.5 rounded-full text-xs font-mono border transition-colors ${
+                  statusFilter === 'All'
+                    ? 'bg-[#A8F36B] text-[#0B0E0C] border-[#A8F36B] font-semibold'
+                    : 'bg-[#121714] text-[#9BA69A] border-white/[0.1] hover:text-[#F2F5EF]'
+                }`}
+              >
+                All ({issues.length})
+              </button>
+              {ISSUE_STATUSES.map((s) => {
+                const count = issues.filter((i) => i.status === s).length;
+                const active = statusFilter === s;
+                return (
+                  <button
+                    key={s}
+                    type="button"
+                    onClick={() => setStatusFilter(active ? 'All' : s)}
+                    className={`px-3 py-1.5 rounded-full text-xs font-mono border transition-colors ${
+                      active
+                        ? 'bg-[#A8F36B] text-[#0B0E0C] border-[#A8F36B] font-semibold'
+                        : 'bg-[#121714] text-[#9BA69A] border-white/[0.1] hover:text-[#F2F5EF]'
+                    }`}
+                  >
+                    {s} ({count})
+                  </button>
+                );
+              })}
             </div>
 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
@@ -547,13 +723,14 @@ export function AdminDashboard() {
               <div
                 className={`${
                   tab === 'manage-reports' ? 'xl:col-span-7' : 'xl:col-span-12'
-                } bg-[#191E19] border border-white/[0.09] rounded-lg overflow-x-auto`}
+                } civic-surface border border-white/[0.08] rounded-xl overflow-x-auto`}
               >
                 <table className="w-full text-left text-xs">
-                  <thead className="border-b border-white/[0.08] font-mono text-[#929B91]">
+                  <thead className="border-b border-white/[0.08] font-mono text-[#9BA69A] bg-[#0B0E0C]/40">
                     <tr>
                       <th className="py-3 px-4">ID</th>
                       <th className="py-3 px-4">Issue</th>
+                      <th className="py-3 px-4">Priority</th>
                       <th className="py-3 px-4">Status</th>
                       <th className="py-3 px-4">Department</th>
                       <th className="py-3 px-4 text-right">Actions</th>
@@ -566,22 +743,25 @@ export function AdminDashboard() {
                         <tr
                           key={issue.id}
                           className={`transition-colors ${
-                            active ? 'bg-[#202820]' : 'hover:bg-white/[0.03]'
+                            active ? 'bg-[#1F2821]' : 'hover:bg-white/[0.03]'
                           }`}
                         >
                           <td className="py-3 px-4 font-mono text-[#A8F36B] whitespace-nowrap">
                             {issue.id}
                           </td>
-                          <td className="py-3 px-4 max-w-[240px]">
-                            <p className="text-[#F1F3ED] font-medium truncate">{issue.title}</p>
-                            <p className="text-[11px] text-[#929B91] truncate">
+                          <td className="py-3 px-4 max-w-[230px]">
+                            <p className="text-[#F2F5EF] font-medium truncate">{issue.title}</p>
+                            <p className="text-[11px] text-[#9BA69A] truncate">
                               {issue.locationAddress} · {issue.reporterName}
                             </p>
                           </td>
                           <td className="py-3 px-4">
+                            <PriorityLabel priority={issue.priority} />
+                          </td>
+                          <td className="py-3 px-4">
                             <StatusLabel status={issue.status} />
                           </td>
-                          <td className="py-3 px-4 text-[#929B91] truncate max-w-[160px]">
+                          <td className="py-3 px-4 text-[#9BA69A] truncate max-w-[160px]">
                             {issue.assignedDepartment || 'Unassigned'}
                           </td>
                           <td className="py-3 px-4 text-right whitespace-nowrap space-x-3">
@@ -598,7 +778,7 @@ export function AdminDashboard() {
                             <button
                               type="button"
                               onClick={() => navigate(`/issues/${issue.id}`)}
-                              className="font-mono text-[#929B91] hover:text-[#F1F3ED]"
+                              className="font-mono text-[#9BA69A] hover:text-[#F2F5EF]"
                             >
                               View
                             </button>
@@ -606,20 +786,37 @@ export function AdminDashboard() {
                         </tr>
                       );
                     })}
+                    {filteredIssues.length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="py-10 text-center text-[#9BA69A]">
+                          No civic issues match your active filters.
+                        </td>
+                      </tr>
+                    )}
                   </tbody>
                 </table>
               </div>
 
               {/* Right Management Inspector */}
               {tab === 'manage-reports' && selectedIssue && (
-                <div className="xl:col-span-5 bg-[#191E19] border border-white/[0.09] rounded-lg p-5 space-y-5">
+                <div className="xl:col-span-5 civic-surface border border-white/[0.08] rounded-xl p-5 space-y-5">
                   <div className="flex items-start justify-between gap-3 border-b border-white/[0.08] pb-4">
-                    <div>
-                      <p className="font-mono text-xs text-[#A8F36B]">{selectedIssue.id}</p>
-                      <h2 className="font-display text-lg font-semibold text-[#F1F3ED] mt-0.5">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="font-mono text-xs text-[#A8F36B]">{selectedIssue.id}</p>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/issues/${selectedIssue.id}`)}
+                          aria-label={`Open public page for ${selectedIssue.id}`}
+                          className="text-[#9BA69A] hover:text-[#A8F36B]"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                        </button>
+                      </div>
+                      <h2 className="font-display text-lg font-semibold text-[#F2F5EF] mt-0.5">
                         {selectedIssue.title}
                       </h2>
-                      <p className="text-xs text-[#929B91] mt-1">
+                      <p className="text-xs text-[#9BA69A] mt-1">
                         Citizen: {selectedIssue.reporterName} ({selectedIssue.reporterEmail || 'Verified'})
                       </p>
                     </div>
@@ -627,14 +824,14 @@ export function AdminDashboard() {
                       type="button"
                       onClick={() => setConfirmDeleteId(selectedIssue.id)}
                       aria-label={`Delete report ${selectedIssue.id}`}
-                      className="p-2 rounded bg-[#101310] border border-white/10 text-[#929B91] hover:text-rose-400 hover:border-rose-400/50"
+                      className="p-2 rounded-md bg-[#0B0E0C] border border-white/10 text-[#9BA69A] hover:text-rose-400 hover:border-rose-400/50 shrink-0"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
 
                   {selectedIssue.images[0] && (
-                    <div className="aspect-[16/9] rounded-md overflow-hidden border border-white/[0.08]">
+                    <div className="aspect-[16/9] rounded-lg overflow-hidden border border-white/[0.08]">
                       <img
                         src={selectedIssue.images[0]}
                         alt={selectedIssue.title}
@@ -645,7 +842,7 @@ export function AdminDashboard() {
                   )}
 
                   {/* AI Executive Summary Box */}
-                  <div className="p-3.5 rounded-md bg-[#101310] border border-white/[0.08] space-y-2">
+                  <div className="p-3.5 rounded-lg bg-[#0B0E0C]/80 border border-white/[0.08] space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-mono text-[11px] text-[#A8F36B]">
                         AI Dispatch Brief
@@ -654,7 +851,7 @@ export function AdminDashboard() {
                         type="button"
                         onClick={handleGenerateAiSummary}
                         disabled={aiSummarizing}
-                        className="inline-flex items-center gap-1 text-xs text-[#F1F3ED] hover:text-[#A8F36B]"
+                        className="inline-flex items-center gap-1 text-xs text-[#F2F5EF] hover:text-[#A8F36B]"
                       >
                         <Sparkles className="w-3.5 h-3.5 text-[#A8F36B]" aria-hidden="true" />
                         <span>{aiSummarizing ? 'Summarizing...' : 'Generate AI Summary'}</span>
@@ -668,14 +865,30 @@ export function AdminDashboard() {
 
                   <form onSubmit={handleSaveManage} className="space-y-4">
                     <div>
-                      <label htmlFor="admin-status" className="block font-mono text-xs text-[#929B91] mb-1">
+                      <label htmlFor="admin-status" className="block font-mono text-xs text-[#9BA69A] mb-1.5">
                         Update Status
                       </label>
+                      <div className="flex flex-wrap gap-1.5 mb-2">
+                        {ISSUE_STATUSES.map((s) => (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => setEditStatus(s)}
+                            className={`px-2.5 py-1 rounded text-[11px] font-mono border transition-colors ${
+                              editStatus === s
+                                ? 'bg-[#A8F36B] text-[#0B0E0C] border-[#A8F36B] font-semibold'
+                                : 'bg-[#0B0E0C] text-[#9BA69A] border-white/[0.1] hover:text-[#F2F5EF]'
+                            }`}
+                          >
+                            {s}
+                          </button>
+                        ))}
+                      </div>
                       <select
                         id="admin-status"
                         value={editStatus}
                         onChange={(e) => setEditStatus(e.target.value as IssueStatus)}
-                        className="w-full bg-[#101310] border border-white/[0.12] rounded-md px-3 py-2 text-sm text-[#F1F3ED]"
+                        className="w-full bg-[#0B0E0C] border border-white/[0.12] rounded-md px-3 py-2 text-sm text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
                       >
                         {ISSUE_STATUSES.map((s) => (
                           <option key={s} value={s}>
@@ -687,14 +900,14 @@ export function AdminDashboard() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label htmlFor="admin-dept" className="block font-mono text-xs text-[#929B91] mb-1">
+                        <label htmlFor="admin-dept" className="block font-mono text-xs text-[#9BA69A] mb-1">
                           Assign Department
                         </label>
                         <select
                           id="admin-dept"
                           value={editDept}
                           onChange={(e) => setEditDept(e.target.value as DepartmentName)}
-                          className="w-full bg-[#101310] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F1F3ED]"
+                          className="w-full bg-[#0B0E0C] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
                         >
                           {MUNICIPAL_DEPARTMENTS.map((d) => (
                             <option key={d} value={d}>
@@ -704,14 +917,14 @@ export function AdminDashboard() {
                         </select>
                       </div>
                       <div>
-                        <label htmlFor="admin-priority" className="block font-mono text-xs text-[#929B91] mb-1">
+                        <label htmlFor="admin-priority" className="block font-mono text-xs text-[#9BA69A] mb-1">
                           Priority
                         </label>
                         <select
                           id="admin-priority"
                           value={editPriority}
                           onChange={(e) => setEditPriority(e.target.value as IssuePriority)}
-                          className="w-full bg-[#101310] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F1F3ED]"
+                          className="w-full bg-[#0B0E0C] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
                         >
                           {ISSUE_PRIORITIES.map((p) => (
                             <option key={p} value={p}>
@@ -723,7 +936,7 @@ export function AdminDashboard() {
                     </div>
 
                     <div>
-                      <label htmlFor="admin-note" className="block font-mono text-xs text-[#929B91] mb-1">
+                      <label htmlFor="admin-note" className="block font-mono text-xs text-[#9BA69A] mb-1">
                         Administrative / Crew Note
                       </label>
                       <textarea
@@ -732,7 +945,7 @@ export function AdminDashboard() {
                         value={adminNote}
                         onChange={(e) => setAdminNote(e.target.value)}
                         placeholder="Log inspection crew ID, work order, or resolution notes..."
-                        className="w-full bg-[#101310] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F1F3ED]"
+                        className="w-full bg-[#0B0E0C] border border-white/[0.12] rounded-md px-3 py-2 text-xs text-[#F2F5EF] placeholder:text-[#6C776C] focus:outline-none focus:border-[#A8F36B]"
                       />
                     </div>
 
@@ -752,7 +965,10 @@ export function AdminDashboard() {
 
         {tab === 'map-overview' && (
           <div className="space-y-4">
-            <h1 className="font-display text-2xl font-bold">City-Wide Operations Map</h1>
+            <div className="border-b border-white/[0.08] pb-4">
+              <p className="civic-eyebrow mb-1">Geospatial Operations</p>
+              <h1 className="font-display text-2xl font-bold">City-Wide Operations Map</h1>
+            </div>
             <LeafletMap
               issues={issues}
               selectedIssueId={selectedIssue?.id}
@@ -767,9 +983,23 @@ export function AdminDashboard() {
 
         {tab === 'analytics' && (
           <div className="space-y-6">
-            <h1 className="font-display text-2xl font-bold">Municipal Performance Analytics</h1>
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-4">
+              <div>
+                <p className="civic-eyebrow mb-1">Operational Telemetry</p>
+                <h1 className="font-display text-2xl font-bold">Municipal Performance Analytics</h1>
+              </div>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-md bg-[#121714] border border-white/[0.12] hover:border-[#A8F36B] text-xs font-mono text-[#F2F5EF] self-start"
+              >
+                <Download className="w-3.5 h-3.5 text-[#A8F36B]" aria-hidden="true" />
+                <span>Export Ledger CSV</span>
+              </button>
+            </div>
+
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-6">
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-6">
                 <h2 className="font-display text-base font-semibold mb-4">
                   Volume by Infrastructure Category
                 </h2>
@@ -786,21 +1016,22 @@ export function AdminDashboard() {
                             .replace(' Leakage', '')
                             .replace(' Damage', '')
                         }
-                        tick={{ fill: '#929B91', fontSize: 10 }}
+                        tick={{ fill: '#9BA69A', fontSize: 10 }}
                       />
-                      <YAxis allowDecimals={false} tick={{ fill: '#929B91', fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fill: '#9BA69A', fontSize: 11 }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#101310',
-                          borderColor: 'rgba(255,255,255,0.15)',
+                          backgroundColor: '#0B0E0C',
+                          borderColor: 'rgba(168,243,107,0.3)',
+                          borderRadius: '8px',
                         }}
                       />
-                      <Bar dataKey="count" fill="#A8F36B" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="count" fill="#A8F36B" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               </div>
-              <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-6">
+              <div className="civic-surface border border-white/[0.08] rounded-xl p-6">
                 <h2 className="font-display text-base font-semibold mb-4">
                   Intake vs Resolved Throughput
                 </h2>
@@ -808,19 +1039,20 @@ export function AdminDashboard() {
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={metrics.weeklyTrends}>
                       <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                      <XAxis dataKey="day" tick={{ fill: '#929B91', fontSize: 11 }} />
-                      <YAxis allowDecimals={false} tick={{ fill: '#929B91', fontSize: 11 }} />
+                      <XAxis dataKey="day" tick={{ fill: '#9BA69A', fontSize: 11 }} />
+                      <YAxis allowDecimals={false} tick={{ fill: '#9BA69A', fontSize: 11 }} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: '#101310',
-                          borderColor: 'rgba(255,255,255,0.15)',
+                          backgroundColor: '#0B0E0C',
+                          borderColor: 'rgba(168,243,107,0.3)',
+                          borderRadius: '8px',
                         }}
                       />
                       <Area
                         type="monotone"
                         dataKey="reported"
-                        stroke="#F1F3ED"
-                        fill="rgba(241,243,237,0.15)"
+                        stroke="#F2F5EF"
+                        fill="rgba(242,245,239,0.15)"
                       />
                       <Area
                         type="monotone"
@@ -833,15 +1065,58 @@ export function AdminDashboard() {
                 </div>
               </div>
             </div>
+
+            {/* District Workload Breakdown */}
+            <div className="civic-surface border border-white/[0.08] rounded-xl p-6 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-semibold">
+                  Neighborhood Resolution Breakdown
+                </h2>
+                <span className="font-mono text-xs text-[#9BA69A]">
+                  {neighborhoodStats.length} active districts
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {neighborhoodStats.map((row) => {
+                  const pct = row.total > 0 ? Math.round((row.resolved / row.total) * 100) : 0;
+                  return (
+                    <div
+                      key={row.neighborhood}
+                      className="p-4 rounded-lg bg-[#0B0E0C]/75 border border-white/[0.07] space-y-2"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="font-display text-sm font-semibold text-[#F2F5EF]">
+                          {row.neighborhood}
+                        </span>
+                        <span className="font-mono text-xs text-[#A8F36B]">{pct}%</span>
+                      </div>
+                      <div className="h-1.5 rounded-full bg-white/[0.08] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#A8F36B]"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between font-mono text-[11px] text-[#9BA69A]">
+                        <span>{row.open} open</span>
+                        <span>{row.resolved} resolved</span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
 
         {tab === 'users' && (
           <div className="space-y-4">
-            <h1 className="font-display text-2xl font-bold">Registered Citizens & Staff</h1>
-            <div className="bg-[#191E19] border border-white/[0.09] rounded-lg overflow-x-auto">
+            <div className="border-b border-white/[0.08] pb-4">
+              <p className="civic-eyebrow mb-1">Account Directory</p>
+              <h1 className="font-display text-2xl font-bold">Registered Citizens &amp; Staff</h1>
+            </div>
+            <div className="civic-surface border border-white/[0.08] rounded-xl overflow-x-auto">
               <table className="w-full text-left text-xs">
-                <thead className="border-b border-white/[0.08] font-mono text-[#929B91]">
+                <thead className="border-b border-white/[0.08] font-mono text-[#9BA69A] bg-[#0B0E0C]/40">
                   <tr>
                     <th className="py-3 px-4">Name</th>
                     <th className="py-3 px-4">Email</th>
@@ -854,12 +1129,12 @@ export function AdminDashboard() {
                 <tbody className="divide-y divide-white/[0.06]">
                   {directoryUsers.map((u) => (
                     <tr key={u.id} className="hover:bg-white/[0.03]">
-                      <td className="py-3 px-4 font-medium text-[#F1F3ED]">{u.name}</td>
-                      <td className="py-3 px-4 font-mono text-[#929B91]">{u.email}</td>
+                      <td className="py-3 px-4 font-medium text-[#F2F5EF]">{u.name}</td>
+                      <td className="py-3 px-4 font-mono text-[#9BA69A]">{u.email}</td>
                       <td className="py-3 px-4 font-mono text-[#A8F36B]">{u.role}</td>
-                      <td className="py-3 px-4 text-[#F1F3ED]">{u.neighborhood}</td>
+                      <td className="py-3 px-4 text-[#F2F5EF]">{u.neighborhood}</td>
                       <td className="py-3 px-4 text-right font-mono">{u.reportCount}</td>
-                      <td className="py-3 px-4 text-right font-mono text-[#929B91]">
+                      <td className="py-3 px-4 text-right font-mono text-[#9BA69A]">
                         {formatRelativeDate(u.joinedAt)}
                       </td>
                     </tr>
@@ -871,10 +1146,13 @@ export function AdminDashboard() {
         )}
 
         {tab === 'settings' && (
-          <div className="max-w-xl bg-[#191E19] border border-white/[0.09] rounded-lg p-6 space-y-5">
-            <h1 className="font-display text-2xl font-bold">Operations SLA Settings</h1>
+          <div className="max-w-xl civic-surface border border-white/[0.08] rounded-xl p-6 sm:p-7 space-y-5">
+            <div className="border-b border-white/[0.08] pb-4">
+              <p className="civic-eyebrow mb-1">Service Level Targets</p>
+              <h1 className="font-display text-2xl font-bold">Operations SLA Settings</h1>
+            </div>
             <div>
-              <label htmlFor="sla-target" className="block font-mono text-xs text-[#929B91] mb-2">
+              <label htmlFor="sla-target" className="block font-mono text-xs text-[#9BA69A] mb-2">
                 Critical Issue Target Resolution Window (Hours)
               </label>
               <input
@@ -884,10 +1162,10 @@ export function AdminDashboard() {
                 max={168}
                 value={slaHoursTarget}
                 onChange={(e) => setSlaHoursTarget(Number(e.target.value))}
-                className="w-full bg-[#101310] border border-white/[0.12] rounded-md px-3.5 py-2.5 text-sm font-mono text-[#F1F3ED]"
+                className="w-full bg-[#0B0E0C] border border-white/[0.12] rounded-md px-3.5 py-2.5 text-sm font-mono text-[#F2F5EF] focus:outline-none focus:border-[#A8F36B]"
               />
             </div>
-            <p className="text-xs text-[#929B91]">
+            <p className="text-xs text-[#9BA69A]">
               Current city-wide average resolution is{' '}
               <span className="font-mono text-[#A8F36B]">{metrics.avgResolutionHours}h</span> against
               your {slaHoursTarget}h operational target.
@@ -902,13 +1180,13 @@ export function AdminDashboard() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="delete-dialog-title"
-          className="fixed inset-0 z-50 bg-black/70 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className="max-w-sm w-full bg-[#191E19] border border-white/15 rounded-lg p-6 space-y-4">
-            <h2 id="delete-dialog-title" className="font-display text-lg font-bold text-[#F1F3ED]">
+          <div className="max-w-sm w-full civic-surface border border-white/15 rounded-xl p-6 space-y-4">
+            <h2 id="delete-dialog-title" className="font-display text-lg font-bold text-[#F2F5EF]">
               Remove Report {confirmDeleteId}?
             </h2>
-            <p className="text-xs text-[#929B91] leading-relaxed">
+            <p className="text-xs text-[#9BA69A] leading-relaxed">
               This removes the entry permanently from the municipal ledger. Use only for spam or
               invalid test submissions.
             </p>
@@ -916,7 +1194,7 @@ export function AdminDashboard() {
               <button
                 type="button"
                 onClick={() => setConfirmDeleteId(null)}
-                className="px-3.5 py-2 rounded-md bg-[#202820] text-xs text-[#F1F3ED]"
+                className="px-3.5 py-2 rounded-md bg-[#181F1A] border border-white/10 text-xs text-[#F2F5EF]"
               >
                 Cancel
               </button>

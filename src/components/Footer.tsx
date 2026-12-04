@@ -5,11 +5,11 @@ export function Footer() {
   const { navigate } = useCivic();
 
   return (
-    <footer className="border-t border-white/[0.09] bg-[#101310] text-[#929B91]">
+    <footer className="border-t border-white/[0.08] bg-[#0B0E0C] text-[#9BA69A]">
       <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-16">
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-white/[0.09]">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-12 border-b border-white/[0.08]">
           <div className="md:col-span-5 space-y-4">
-            <div className="inline-flex items-center gap-2.5 text-[#F1F3ED] font-display font-bold text-lg tracking-tight">
+            <div className="inline-flex items-center gap-2.5 text-[#F2F5EF] font-display font-bold text-lg tracking-tight">
               <CivicLogoMark />
               <span>CIVICCONNECT</span>
             </div>
@@ -17,7 +17,7 @@ export function Footer() {
               Your City. Your Voice. Transparent civic infrastructure reporting connecting
               residents directly with municipal maintenance departments.
             </p>
-            <p className="font-mono text-xs text-[#929B91]">
+            <p className="civic-eyebrow">
               Public Infrastructure Ledger · 24/7 Dispatch Transparency
             </p>
           </div>

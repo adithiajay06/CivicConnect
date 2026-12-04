@@ -268,19 +268,19 @@ export function ReportIssuePage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#101310] text-[#F1F3ED] flex flex-col">
+    <div className="min-h-screen bg-[#0B0E0C] text-[#F2F5EF] flex flex-col">
       <main className="flex-1 max-w-[1040px] w-full mx-auto px-4 sm:px-6 py-10 space-y-8">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.09] pb-6">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-white/[0.08] pb-6">
           <div>
-            <p className="font-mono text-xs text-[#A8F36B] mb-2">Citizen Intake Workflow</p>
-            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F1F3ED]">
+            <p className="civic-eyebrow mb-2">Citizen Intake Workflow</p>
+            <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#F2F5EF]">
               Report an Infrastructure Issue
             </h1>
           </div>
 
           {!user && (
-            <div className="bg-[#191E19] border border-white/[0.09] rounded-md px-4 py-2.5 flex items-center gap-3 text-xs">
-              <span className="text-[#929B91]">Guest mode:</span>
+            <div className="bg-[#121714] border border-white/[0.09] rounded-lg px-4 py-2.5 flex items-center gap-3 text-xs">
+              <span className="text-[#9BA69A]">Guest mode:</span>
               <button
                 type="button"
                 onClick={() => demoLogin('citizen')}
@@ -292,7 +292,7 @@ export function ReportIssuePage() {
               <button
                 type="button"
                 onClick={() => navigate('/login')}
-                className="text-[#F1F3ED] hover:underline whitespace-nowrap"
+                className="text-[#F2F5EF] hover:underline whitespace-nowrap"
               >
                 Account Login
               </button>

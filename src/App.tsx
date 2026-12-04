@@ -42,7 +42,7 @@ function CivicRouter() {
   };
 
   return (
-    <div className="min-h-screen bg-[#101310] text-[#F1F3ED]">
+    <div className="min-h-screen bg-[#0B0E0C] text-[#F2F5EF]">
       <CustomCursor />
       <Navbar />
       {renderPage()}

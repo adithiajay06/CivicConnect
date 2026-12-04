@@ -38,10 +38,10 @@ export function MagneticButton({
 
   const variantStyle =
     variant === 'primary'
-      ? 'bg-[#A8F36B] text-[#101310] hover:bg-[#b8f785] px-5 py-2.5 font-semibold'
+      ? 'bg-[#A8F36B] text-[#0B0E0C] hover:bg-[#BBF786] shadow-[0_0_20px_-6px_rgba(168,243,107,0.45)] px-5 py-2.5 font-semibold'
       : variant === 'secondary'
-        ? 'bg-[#202820] text-[#F1F3ED] border border-white/10 hover:border-[#A8F36B]/50 hover:text-[#A8F36B] px-5 py-2.5'
-        : 'bg-transparent text-[#929B91] hover:text-[#F1F3ED] px-4 py-2';
+        ? 'bg-[#181F1A] text-[#F2F5EF] border border-white/[0.12] hover:border-[#A8F36B]/50 hover:text-[#A8F36B] px-5 py-2.5'
+        : 'bg-transparent text-[#9BA69A] hover:text-[#F2F5EF] px-4 py-2';
 
   return (
     <button

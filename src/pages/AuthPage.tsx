@@ -50,30 +50,30 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#101310] text-[#F1F3ED] flex flex-col">
+    <div className="min-h-screen bg-[#0B0E0C] text-[#F2F5EF] flex flex-col">
       <main className="flex-1 max-w-[1160px] w-full mx-auto px-4 sm:px-6 py-12 lg:py-16">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-start">
           {/* Left Context & Quick Demo Access */}
           <div className="lg:col-span-5 space-y-6">
-            <p className="font-mono text-xs text-[#A8F36B]">Access & Role Verification</p>
+            <p className="civic-eyebrow">Access &amp; Role Verification</p>
             <h1
-              className="font-display text-3xl sm:text-4xl font-bold text-[#F1F3ED]"
+              className="font-display text-3xl sm:text-4xl font-bold text-[#F2F5EF]"
               style={{ textWrap: 'balance' }}
             >
               Sign in to track reports or manage city operations.
             </h1>
-            <p className="text-sm text-[#929B91] leading-relaxed">
+            <p className="text-sm text-[#9BA69A] leading-relaxed">
               Citizens can log neighborhood hazards, upload site photos, and receive status
               notifications. Municipal administrators oversee department routing, analytics, and
               dispatch updates.
             </p>
 
-            <div className="bg-[#191E19] border border-white/[0.09] rounded-lg p-5 space-y-4">
+            <div className="civic-surface border border-white/[0.09] rounded-xl p-5 space-y-4">
               <div>
-                <h2 className="font-display text-sm font-semibold text-[#F1F3ED]">
+                <h2 className="font-display text-sm font-semibold text-[#F2F5EF]">
                   Instant Preview Access
                 </h2>
-                <p className="text-xs text-[#929B91] mt-1">
+                <p className="text-xs text-[#9BA69A] mt-1">
                   Explore either role-protected portal with pre-seeded civic records.
                 </p>
               </div>
@@ -82,12 +82,12 @@ export function AuthPage() {
                   type="button"
                   onClick={() => handleDemo('citizen')}
                   disabled={isLoading}
-                  className="px-4 py-3 rounded-md bg-[#202820] border border-white/10 hover:border-[#A8F36B] text-left transition-colors"
+                  className="px-4 py-3 rounded-lg bg-[#181F1A] border border-white/10 hover:border-[#A8F36B] text-left transition-colors"
                 >
-                  <span className="block text-xs font-semibold text-[#F1F3ED]">
+                  <span className="block text-xs font-semibold text-[#F2F5EF]">
                     Demo Citizen
                   </span>
-                  <span className="block font-mono text-[11px] text-[#929B91] mt-0.5">
+                  <span className="block font-mono text-[11px] text-[#9BA69A] mt-0.5">
                     Maya Lin · Northbridge
                   </span>
                 </button>
@@ -95,12 +95,12 @@ export function AuthPage() {
                   type="button"
                   onClick={() => handleDemo('admin')}
                   disabled={isLoading}
-                  className="px-4 py-3 rounded-md bg-[#202820] border border-[#A8F36B]/30 hover:border-[#A8F36B] text-left transition-colors"
+                  className="px-4 py-3 rounded-lg bg-[#181F1A] border border-[#A8F36B]/30 hover:border-[#A8F36B] text-left transition-colors"
                 >
                   <span className="block text-xs font-semibold text-[#A8F36B]">
                     Demo Municipal Admin
                   </span>
-                  <span className="block font-mono text-[11px] text-[#929B91] mt-0.5">
+                  <span className="block font-mono text-[11px] text-[#9BA69A] mt-0.5">
                     Marcus Thorne · Ops
                   </span>
                 </button>
@@ -109,7 +109,7 @@ export function AuthPage() {
           </div>
 
           {/* Right Form */}
-          <div className="lg:col-span-7 bg-[#191E19] border border-white/[0.09] rounded-lg p-6 sm:p-8 space-y-6">
+          <div className="lg:col-span-7 civic-surface border border-white/[0.09] rounded-xl p-6 sm:p-8 space-y-6">
             <div className="grid grid-cols-3 gap-1 p-1 bg-[#101310] rounded-md border border-white/[0.08]">
               <button
                 type="button"

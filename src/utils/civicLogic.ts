@@ -279,3 +279,91 @@ export function formatRelativeDate(isoString: string): string {
   if (days < 14) return `${days}d ago`;
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+export type IssueSortOption = 'newest' | 'upvotes' | 'priority';
+
+const PRIORITY_WEIGHT: Record<IssuePriority, number> = {
+  Critical: 4,
+  High: 3,
+  Medium: 2,
+  Low: 1,
+};
+
+export function sortIssues(issues: IssueReport[], sortBy: IssueSortOption): IssueReport[] {
+  const copy = [...issues];
+  if (sortBy === 'upvotes') {
+    return copy.sort((a, b) => b.upvotes - a.upvotes || Date.parse(b.createdAt) - Date.parse(a.createdAt));
+  }
+  if (sortBy === 'priority') {
+    return copy.sort(
+      (a, b) =>
+        PRIORITY_WEIGHT[b.priority] - PRIORITY_WEIGHT[a.priority] ||
+        b.upvotes - a.upvotes
+    );
+  }
+  return copy.sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+}
+
+export function computeNeighborhoodBreakdown(
+  issues: IssueReport[]
+): Array<{ neighborhood: string; open: number; resolved: number; total: number }> {
+  const map = new Map<string, { open: number; resolved: number; total: number }>();
+  for (const issue of issues) {
+    const key = issue.neighborhood || 'Civic Center';
+    const current = map.get(key) ?? { open: 0, resolved: 0, total: 0 };
+    current.total += 1;
+    if (issue.status === 'Resolved') {
+      current.resolved += 1;
+    } else {
+      current.open += 1;
+    }
+    map.set(key, current);
+  }
+  return Array.from(map.entries())
+    .map(([neighborhood, counts]) => ({ neighborhood, ...counts }))
+    .sort((a, b) => b.total - a.total);
+}
+
+function escapeCsvCell(value: string | number | undefined): string {
+  const raw = String(value ?? '');
+  if (raw.includes(',') || raw.includes('"') || raw.includes('\n')) {
+    return `"${raw.replace(/"/g, '""')}"`;
+  }
+  return raw;
+}
+
+export function issuesToCsv(issues: IssueReport[]): string {
+  const headers = [
+    'ID',
+    'Title',
+    'Category',
+    'Status',
+    'Priority',
+    'Neighborhood',
+    'Location',
+    'Department',
+    'Upvotes',
+    'Reporter',
+    'Created At',
+    'Updated At',
+  ];
+  const rows = issues.map((i) =>
+    [
+      i.id,
+      i.title,
+      i.category,
+      i.status,
+      i.priority,
+      i.neighborhood,
+      i.locationAddress,
+      i.assignedDepartment || 'Unassigned',
+      i.upvotes,
+      i.reporterName,
+      i.createdAt,
+      i.updatedAt,
+    ]
+      .map(escapeCsvCell)
+      .join(',')
+  );
+  return [headers.join(','), ...rows].join('\n');
+}

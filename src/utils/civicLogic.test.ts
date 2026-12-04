@@ -2,8 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   computeDashboardMetrics,
+  computeNeighborhoodBreakdown,
   filterIssues,
   generateIssueId,
+  issuesToCsv,
+  sortIssues,
   suggestDepartmentForCategory,
   validateReportDraft,
 } from './civicLogic';
@@ -132,4 +135,25 @@ test('validateReportDraft catches missing required fields per step', () => {
 test('suggestDepartmentForCategory maps infrastructure domains accurately', () => {
   assert.equal(suggestDepartmentForCategory('Water Leakage'), 'Water & Utilities');
   assert.equal(suggestDepartmentForCategory('Drainage'), 'Stormwater & Drainage');
+});
+
+test('sortIssues orders by upvotes, priority, and newest', () => {
+  const byUpvotes = sortIssues(sampleIssues, 'upvotes');
+  assert.equal(byUpvotes[0].id, 'CC-2026-1041');
+
+  const byPriority = sortIssues(sampleIssues, 'priority');
+  assert.equal(byPriority[0].priority, 'High');
+
+  const byNewest = sortIssues(sampleIssues, 'newest');
+  assert.equal(byNewest[0].id, 'CC-2026-1041');
+});
+
+test('computeNeighborhoodBreakdown and issuesToCsv format ledger cleanly', () => {
+  const breakdown = computeNeighborhoodBreakdown(sampleIssues);
+  assert.equal(breakdown.length, 2);
+
+  const csv = issuesToCsv(sampleIssues);
+  assert.ok(csv.startsWith('ID,Title,Category,Status,Priority'));
+  assert.ok(csv.includes('CC-2026-1041'));
+  assert.ok(csv.includes('CC-2026-1042'));
 });

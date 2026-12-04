@@ -64,7 +64,7 @@ export function CivicAssistant() {
         onClick={() => setOpen((prev) => !prev)}
         aria-label={open ? 'Close Civic Assistant' : 'Open Civic Assistant'}
         aria-expanded={open}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-md bg-[#202820] border border-[#A8F36B]/45 text-[#F1F3ED] hover:border-[#A8F36B] hover:text-[#A8F36B] shadow-xl transition-colors text-sm font-medium"
+        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#181F1A]/95 backdrop-blur-md border border-[#A8F36B]/45 text-[#F2F5EF] hover:border-[#A8F36B] hover:text-[#A8F36B] shadow-[0_12px_32px_-8px_rgba(0,0,0,0.7)] transition-colors text-sm font-medium"
       >
         <MessageSquare className="w-4 h-4 text-[#A8F36B]" aria-hidden="true" />
         <span className="whitespace-nowrap">Civic Guide</span>
@@ -73,15 +73,15 @@ export function CivicAssistant() {
       {open && (
         <aside
           aria-label="CIVICCONNECT Civic Assistant"
-          className="fixed bottom-20 right-5 z-50 w-[min(380px,calc(100vw-2.5rem))] bg-[#191E19] border border-white/[0.12] rounded-lg shadow-2xl flex flex-col overflow-hidden"
+          className="fixed bottom-20 right-5 z-50 w-[min(380px,calc(100vw-2.5rem))] bg-[#121714] border border-white/[0.14] rounded-xl shadow-2xl flex flex-col overflow-hidden"
         >
-          <div className="px-4 py-3 border-b border-white/[0.09] bg-[#202820] flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-white/[0.08] bg-[#181F1A] flex items-center justify-between">
             <div>
-              <h2 className="font-display text-sm font-semibold text-[#F1F3ED]">
+              <h2 className="font-display text-sm font-semibold text-[#F2F5EF]">
                 CIVICCONNECT Guide
               </h2>
-              <p className="font-mono text-[11px] text-[#929B91]">
-                Platform help & reporting workflow
+              <p className="font-mono text-[11px] text-[#9BA69A]">
+                Platform help &amp; reporting workflow
               </p>
             </div>
             <button
